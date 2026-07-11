@@ -781,6 +781,9 @@ init_ui:
 
                 call    init_ram
 
+        IF MODEL_MSX = MODEL_MSXTR
+                call    tr_dram_prep
+        ENDIF
                 call    check_expanded
         IF VDP != TMS99X8
                 call    chksubpos
@@ -3175,7 +3178,6 @@ chkram_tr_cold:
 ; Input    : A - bits 1-0: 0 = Z80, 1 = R800 ROM, 2 = R800 DRAM
 ;            bit 7: 1 = update the CPU LED to match the mode
 ; Registers: None
-; Remark   : DRAM mode is not implemented yet and is served as R800 ROM.
 chgcpu:
                 push    af
                 push    bc
@@ -3184,10 +3186,6 @@ chgcpu:
                 cp      3
                 jr      z,chgcpu_end    ; ignore an invalid mode
                 ld      c,a
-                or      a
-                jr      z,chgcpu_switch
-                ld      c,1             ; DRAM mode is served as R800 ROM
-chgcpu_switch:
                 ld      a,i
                 push    af              ; save the interrupt enable state
                 di
@@ -3205,10 +3203,12 @@ chgcpu_switch:
                 ld      a,6             ; S1990 register 6 selects the CPU
                 out     ($E4),a
                 ld      a,c
-                rrca
-                ld      a,$60           ; Z80, ROM mode
-                jr      nc,chgcpu_out
-                ld      a,$40           ; R800, ROM mode
+                cp      1
+                ld      a,$60           ; 0: Z80, ROM mode
+                jr      c,chgcpu_out
+                ld      a,$40           ; 1: R800, ROM mode
+                jr      z,chgcpu_out
+                xor     a               ; 2: R800, DRAM mode
 chgcpu_out:
                 out     ($E5),a
 chgcpu_resume:
@@ -3225,9 +3225,13 @@ chgcpu_resume:
                 pop     bc
                 ld      a,c
                 ld      (CPUMOD),a
+                or      a
+                ld      a,0
+                jr      z,chgcpu_led
+                ld      a,$80           ; bit 7 of port $A7 is the CPU LED
+chgcpu_led:
                 bit     7,b
                 jr      z,chgcpu_led_done
-                rrca                    ; bit 7 of port $A7 is the CPU LED
                 out     ($A7),a
 chgcpu_led_done:
                 pop     af
@@ -3244,6 +3248,64 @@ chgcpu_end:
 ; Output   : A - 0 = Z80, 1 = R800 ROM, 2 = R800 DRAM
 getcpu:
                 ld      a,(CPUMOD)
+                ret
+
+;------------------------------------
+; DRAM mode maps the top RAM segments over the BIOS ROM and software
+; expects a BIOS copy to already be there, so put one in place.
+; Uses the page 2 window and restores the boot mapper state afterwards.
+tr_dram_prep:
+                ; Find the number of 16K RAM segments in B by looking for
+                ; the power of two whose segment aliases segment 0.
+                ld      hl,$8000
+                xor     a
+                out     (MAP_REG3),a
+                ld      c,(hl)          ; keep the original byte
+                ld      (hl),$A5
+                ld      b,1
+tr_dram_seg_lp:
+                ld      a,b
+                out     (MAP_REG3),a
+                ld      a,(hl)
+                cp      $A5
+                jr      nz,tr_dram_seg_next
+                ld      (hl),$5A        ; candidate: see if it writes
+                xor     a               ; through to segment 0
+                out     (MAP_REG3),a
+                ld      a,(hl)
+                cp      $5A
+                jr      z,tr_dram_seg_found
+                ld      a,b             ; no alias, undo the probe
+                out     (MAP_REG3),a
+                ld      (hl),$A5
+                xor     a
+                out     (MAP_REG3),a
+tr_dram_seg_next:
+                sla     b
+                jr      nz,tr_dram_seg_lp
+                ; B = 0 here stands for 256 segments (4MB mapper).
+tr_dram_seg_found:
+                xor     a
+                out     (MAP_REG3),a
+                ld      (hl),c          ; restore the byte in segment 0
+                ; Copy the main ROM into the two segments that DRAM mode
+                ; maps over pages 0 and 1.
+                ld      a,b
+                sub     4
+                out     (MAP_REG3),a
+                ld      hl,$0000
+                ld      de,$8000
+                ld      bc,$4000
+                ldir
+                ld      a,b
+                sub     3
+                out     (MAP_REG3),a
+                ld      hl,$4000
+                ld      de,$8000
+                ld      bc,$4000
+                ldir
+                ld      a,1             ; restore the boot mapping
+                out     (MAP_REG3),a
                 ret
         ENDIF
 
