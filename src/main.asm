@@ -1000,10 +1000,13 @@ search_roms_init_skip:
                 ; By postponing the interrupt as long as possible,
                 ; there is a better chance they will boot correctly.
                 ; For example the game "Koronis Rift" depends on this.
+                ld      b,a             ; the status read below clobbers A,
+                                        ; keep the slot id
 search_roms_init_waitv:
                 in      a,($99)
                 or      a
                 jp      m,search_roms_init_waitv
+                ld      a,b
                 push    af
                 push    hl
                 call    calslt
