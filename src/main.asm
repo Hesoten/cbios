@@ -50,7 +50,11 @@ COMPILE_FONT:   equ     YES
 ; $0000 CHKRAM
                 org     $0000
                 di
+        IF MODEL_MSX = MODEL_MSXTR
+                jp      chkram_tr       ; may be a CPU switch, not a reset
+        ELSE
                 jp      chkram
+        ENDIF
 
 ; Pointer to font
 ; $0004 CGTABL  Base address of the MSX character set in ROM
@@ -607,9 +611,15 @@ romid:
 ; MSX TurboR BIOS calls
 ; ---------------------
 
-; $0180 CHGCPU
+        IF MODEL_MSX = MODEL_MSXTR
+; $0180 CHGCPU   Changes the CPU mode
+                ds      $0180 - $
+                jp      chgcpu
 
-; $0183 GETCPU
+; $0183 GETCPU   Returns the current CPU mode
+                ds      $0183 - $
+                jp      getcpu
+        ENDIF
 
 ; $0186 PCMPLY
 
@@ -3141,6 +3151,99 @@ vram_clear_lp:  xor     a
                 ld      a,b
                 or      c
                 jr      nz,vram_clear_lp
+                ret
+        ENDIF
+
+        IF MODEL_MSX = MODEL_MSXTR
+;------------------------------------
+; A CPU switch restarts the incoming CPU from the reset vector on its
+; first use; divert to CHGCPU's resume point before the machine state
+; is touched.
+chkram_tr:
+                ld      a,(CHGCPU_MAGIC)
+                cp      $5A
+                jr      nz,chkram_tr_cold
+                ld      a,(CHGCPU_MAGIC+1)
+                cp      $A5
+                jp      z,chgcpu_resume
+chkram_tr_cold:
+                jp      chkram
+
+;------------------------------------
+; $0180 CHGCPU
+; Function : Changes the CPU mode
+; Input    : A - bits 1-0: 0 = Z80, 1 = R800 ROM, 2 = R800 DRAM
+;            bit 7: 1 = update the CPU LED to match the mode
+; Registers: None
+; Remark   : DRAM mode is not implemented yet and is served as R800 ROM.
+chgcpu:
+                push    af
+                push    bc
+                ld      b,a             ; B = requested mode + LED flag
+                and     $03
+                cp      3
+                jr      z,chgcpu_end    ; ignore an invalid mode
+                ld      c,a
+                or      a
+                jr      z,chgcpu_switch
+                ld      c,1             ; DRAM mode is served as R800 ROM
+chgcpu_switch:
+                ld      a,i
+                push    af              ; save the interrupt enable state
+                di
+                ; The deselected CPU freezes at chgcpu_out below and the
+                ; selected one resumes from its own last context, so pass
+                ; everything that must survive via RAM and the stack.
+                push    bc
+                push    de
+                push    hl
+                push    ix
+                push    iy
+                ld      (CHGCPU_SPSAV),sp
+                ld      hl,$A55A
+                ld      (CHGCPU_MAGIC),hl
+                ld      a,6             ; S1990 register 6 selects the CPU
+                out     ($E4),a
+                ld      a,c
+                rrca
+                ld      a,$60           ; Z80, ROM mode
+                jr      nc,chgcpu_out
+                ld      a,$40           ; R800, ROM mode
+chgcpu_out:
+                out     ($E5),a
+chgcpu_resume:
+                ; Both CPUs continue here: a parked one when reselected,
+                ; a freshly started one via the check in chkram.
+                ld      sp,(CHGCPU_SPSAV)
+                ld      hl,0
+                ld      (CHGCPU_MAGIC),hl
+                im      1
+                pop     iy
+                pop     ix
+                pop     hl
+                pop     de
+                pop     bc
+                ld      a,c
+                ld      (CPUMOD),a
+                bit     7,b
+                jr      z,chgcpu_led_done
+                rrca                    ; bit 7 of port $A7 is the CPU LED
+                out     ($A7),a
+chgcpu_led_done:
+                pop     af
+                jp      po,chgcpu_end   ; interrupts were disabled on entry
+                ei
+chgcpu_end:
+                pop     bc
+                pop     af
+                ret
+
+;------------------------------------
+; $0183 GETCPU
+; Function : Returns the current CPU mode
+; Output   : A - 0 = Z80, 1 = R800 ROM, 2 = R800 DRAM
+getcpu:
+                ld      a,(CPUMOD)
                 ret
         ENDIF
 

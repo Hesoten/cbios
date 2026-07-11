@@ -255,6 +255,11 @@ CS240:          equ     $F401
 ; (ini: 83, 92)
 LOW_:           equ     $F406 ; real name: LOW, but doesn't compile?
 
+; MSX turbo R has no cassette interface; CHGCPU reuses the four tape
+; timing bytes at F406-F409 as its CPU switch scratch (see chgcpu).
+CHGCPU_MAGIC:   equ     $F406 ; $A55A while a CPU switch is in flight
+CHGCPU_SPSAV:   equ     $F408 ; SP to reload on the newly selected CPU
+
 ; F408-F409: lenghts of signal for 1 for the current speed of the tape system
 ; either equal to the content of F3FE-F3FF or the content of F403-F404
 ; (ini: 38, 45)
@@ -1090,6 +1095,9 @@ FLBMEM:         equ     $FCAE
 SCRMOD:         equ     $FCAF
 OLDSCR:         equ     $FCB0
 CASPRV:         equ     $FCB1
+; MSX turbo R has no cassette interface and reuses this byte to mirror
+; the CPU mode set by CHGCPU; GETCPU reads it back.
+CPUMOD:         equ     $FCB1
 BRDATR:         equ     $FCB2
 GXPOS:          equ     $FCB3
 GYPOS:          equ     $FCB5
