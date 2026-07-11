@@ -2979,15 +2979,11 @@ stack_error:
 ; Output   : Depends on the called routine
 ; Registers: Depends on the called routine
 calbas:
-                push    hl
-                push    af
-                ld      hl,calbas_text
-                call    print_debug
-                pop     af
-                pop     hl
-                ld      de,str_no_basic_intr
-                jp      print_error
-calbas_text:    db      "CALBAS",0
+                ; Perform a real inter-slot call to the main ROM: MSX-DOS /
+                ; Nextor disk ROMs CALBAS into entry points that C-BIOS
+                ; stubs below ($7D17, $7D31, ...), so erroring out breaks them.
+                ld      iy,(EXPTBL-1)   ; IYh = main ROM slot
+                jp      calslt
 
         IF MODEL_MSX != MODEL_MSX1
 ;--------------------------------
@@ -3190,10 +3186,25 @@ vdp_bios:
 
                 include "statements.asm"
 
+; MSX-DOS kernels start Disk BASIC by jumping to $4173. C-BIOS has no
+; BASIC: call H.STKE (boot sector hooks take over there), else show the
+; usual error and stop. The jp lets fall-through walkers pass.
+                ds      $4170 - $
+                jp      basic_niy_skip
+basic_niy:      ; = $4173
+                call    H_STKE
+                ld      de,str_no_basic_intr
+                jp      print_error
+basic_niy_skip:
+
 ; FM Music Macro is calling the routine(seems to display message).
 ; in : HL(an address of string with null termination)
-                ds      $6678 - $
-                call    prn_text ; as a substitution
+; The disk ROM boot flow falls through this region with a stale HL;
+; the jp keeps that walk from painting garbage on screen.
+                ds      $6675 - $
+                jp      unk6678_skip
+                call    prn_text ; as a substitution (= $6678)
+unk6678_skip:
 
 
 ; ????
@@ -3207,7 +3218,9 @@ vdp_bios:
 ;       to be able to run either disk ROM in a C-BIOS machine. Therefore we
 ;       have stubs for the routines that the NMS8250 disk ROM may call.
 
-; NMS8250 disk ROM can call to this address.
+; MSX-DOS kernels CALBAS here when a boot sector has hooked H.STKE
+; (Konami-style boot); on a real BIOS this entry establishes the
+; BASIC stack and calls H.STKE, which starts the game.
                 ds      $7D17 - $
                 push    hl
                 push    af
@@ -3215,8 +3228,10 @@ vdp_bios:
                 call    print_debug
                 pop     af
                 pop     hl
+                call    H_STKE
                 ret
-unk7D17_text:   db      "unknown@7D17",0
+                ; (unk7D17_text moved below $7D39: the 3 bytes for the
+                ; H_STKE call no longer fit in the 24 bytes before $7D2F)
 
 ; NMS8250 disk ROM retrieves a pointer from this address.
                 ds      $7D2F - $
@@ -3235,6 +3250,7 @@ unk7D17_text:   db      "unknown@7D17",0
 call_sdfscr:
                 ld      ix,$0185        ; SDFSCR
                 jp      extrom
+unk7D17_text:   db      "unknown@7D17",0
 
 ; NMS8250 disk ROM can call to this address.
                 ds      $7E14 - $

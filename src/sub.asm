@@ -998,7 +998,9 @@ prompt_text:    db      "PROMPT",0
 ; Input:     F = NC when called from MSX-DOS
 ;                 C to display function keys
 ; Registers: All
-; NOTE: this implementation is still a stub!
+; NOTE: RTC screen settings are not implemented; reinitialize a sane
+;       40x24 text screen instead (MSX-DOS relies on this call to leave
+;       the boot logo screen before printing).
 sdfscr:
                 push    hl
                 push    af
@@ -1006,14 +1008,14 @@ sdfscr:
                 call    print_debug
                 pop     af
                 pop     hl
-                ret
+                jp      initxt
 sdfscr_text:    db      "SDFSCR",0
 
 ;-------------------------------------
 ; $0189 SETSCR
 ; Function:  Recovers screen parameters from RTC and display welcome message
 ; Registers: All
-; NOTE: this implementation is still a stub!
+; NOTE: the welcome message is omitted; see SDFSCR about the screen init.
 setscr:
                 push    hl
                 push    af
@@ -1021,7 +1023,7 @@ setscr:
                 call    print_debug
                 pop     af
                 pop     hl
-                ret
+                jp      initxt
 setscr_text:    db      "SETSCR",0
 
 ;
