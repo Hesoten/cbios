@@ -266,7 +266,9 @@ ssl_dup_lp:
 
                 in      a,(PSL_STAT)
                 ld      l,a
-                and     $C0
+                and     $3F             ; keep pages 0-2, clear page 3;
+                                        ; "and $C0" OR'ed the target into
+                                        ; the old page-3 slot (bug #22)
                 or      h
                 out     (PSL_STAT),a
 
