@@ -757,6 +757,15 @@ chkram_select:
 ; User interface
 ;----------------------
 
+                jr      init_ui
+; The standard BIOS has its key-decode routine at $0D89 and some disk ROMs
+; (e.g. Nextor's keyboard layout detection) call it directly, so provide
+; an equivalent at the same address.
+                ds      $0D89 - $
+keycod_compat:  ; = $0D89
+                jp      keycod_decode
+
+init_ui:
                 ld      hl,$F300
                 ld      sp,hl           ; set $F300 to stack pointer
 
@@ -2900,6 +2909,32 @@ key_store_nowrap:
                 ret     z
                 ld      (PUTPNT),hl
                 ret
+
+;--------------------------------
+; Decode the key number in A (row * 8 + column) to a character and put it
+; into KEYBUF, honouring the SHIFT state like the interrupt scanner does.
+; Entered via its fixed standard BIOS address $0D89 (keycod_compat).
+keycod_decode:
+                ld      e,a
+                ld      d,$00
+                cp      6 * 8
+                jr      c,keycod_rows05
+                ; Rows 6-11 produce the same characters regardless of
+                ; which modifier keys are held.
+                ld      hl,scode_tbl_otherkeys - 6 * 8
+                jr      keycod_pick
+keycod_rows05:
+                ld      a,(NEWKEY + 6)
+                rrca
+                ld      hl,scode_tbl
+                jr      c,keycod_pick
+                ld      hl,scode_tbl_shift
+keycod_pick:
+                add     hl,de
+                ld      a,(hl)
+                and     a               ; dead key?
+                ret     z
+                jp      key_put_into_buf
 
 
 ;--------------------------------
