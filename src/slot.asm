@@ -322,9 +322,24 @@ chg_psl:
 ; Changes: AF, HL, BC
 ; Note:    Interrupts must be disabled before calling this routine.
 select_subslot:
+                ; Switching the page 0 subslot of the primary slot this
+                ; code executes from would unmap the BIOS mid-routine;
+                ; write the register back unchanged in that case.
+                ld      d,a             ; D = E000SSPP
+                ld      b,0             ; B = 0: perform the switch
+                ld      a,h
+                and     $C0
+                ld      a,d
+                jr      nz,select_subslot_do
+                in      a,(PSL_STAT)
+                xor     d
+                and     $03
+                ld      a,d
+                jr      nz,select_subslot_do
+                inc     b               ; B = 1: keep the register value
+select_subslot_do:
                 ; Select primary slot of target in page 3.
                 ; Note: Stack is unavailable until primary slot is restored.
-                ld      d,a             ; D = E000SSPP
                 rrca
                 rrca
                 ld      e,a             ; E = PPE000SS
@@ -355,8 +370,11 @@ select_subslot_next:
                 ld      a,(SSL_REGS)
                 cpl
                 ld      e,a             ; E = saved SSL
+                dec     b
+                jr      z,select_subslot_asis
                 and     h               ; H = mask (shifted)
                 or      l               ; L = subslot (shifted)
+select_subslot_asis:
                 ld      (SSL_REGS),a
                 ld      l,a             ; L = value written to SSL_REGS
                 ; Restore original primary slot in page 3.
