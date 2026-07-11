@@ -1293,8 +1293,10 @@ check_expanded_lp:
                 cpl
                 ld      e,a             ; E = saved SSL value
 
-                ; Test whether $0x is read back as complement.
-                and     $0F
+                ; Probe with patterns that only touch the page 2 subslot
+                ; field: pages 0 and 1 keep fetching from the slot under
+                ; test, so their fields must stay intact.
+                ld      a,$10
                 ld      (SSL_REGS),a
                 ld      b,a
                 ld      a,(SSL_REGS)
@@ -1302,10 +1304,7 @@ check_expanded_lp:
                 cp      b
                 jr      nz,check_expanded_not
 
-                ; Test whether $5x is read back as complement.
-                ld      a,e
-                and     $0F
-                or      $50
+                ld      a,$20
                 ld      (SSL_REGS),a
                 ld      b,a
                 ld      a,(SSL_REGS)
@@ -1373,7 +1372,21 @@ sub_subpos:
                 ld      b,4
 sub_subpos_loop:
                 push    bc
+                ; Probing another subslot of the primary slot that page 0
+                ; executes from would unmap this very code, so only its
+                ; boot subslot 0 is safe to check there.
+                ld      e,a
+                in      a,(PSL_STAT)
+                xor     e
+                and     $03
+                ld      a,e
+                jr      nz,sub_subpos_chk
+                and     $0C
+                ld      a,e
+                jr      nz,sub_subpos_skip
+sub_subpos_chk:
                 call    chk_subpos
+sub_subpos_skip:
                 pop     bc
                 ret     c
 
