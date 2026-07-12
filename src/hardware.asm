@@ -55,6 +55,12 @@ PPI_REGS:       equ     $AB             ; PPI register
 RTC_ADDR:       equ     $B4             ; RTC address
 RTC_DATA:       equ     $B5             ; RTC data
 
+; MSX-MIDI (turboR internal): i8251 UART at E8-E9 plus i8254 timer at EA-EB.
+; Bit assignments follow the i8251 status register (msx.org / i8251 datasheet):
+;   bit 0 = TxRdy, bit 1 = RxRdy, bit 2 = TxEmpty, bit 7 = DSR.
+MIDI_DATA:      equ     $E8             ; MSX-MIDI USART data (RW)
+MIDI_STAT:      equ     $E9             ; MSX-MIDI USART status (R) / command (W)
+
 SYSFLAGS:       equ     $F4             ; MSX2+ System flags,
                                         ; preserved after reset
                                         ; bit 5: CPU boot mode (1=R800)

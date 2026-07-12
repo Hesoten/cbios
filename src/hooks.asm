@@ -323,6 +323,10 @@ H_EVAL:         equ     $FF70
 ; BASIC interpreter hook
 H_OKNO:         equ     $FF75
 
+; MSX-MIDI RX-ready interrupt hook, invoked from keyint on turboR when
+; port E9 bit 1 (i8251 RxRdy) is set.  Shares the slot with H_OKNO.
+H_MDIN:         equ     $FF75
+
 ; BASIC interpreter hook
 H_FING:         equ     $FF7A
 
@@ -340,6 +344,11 @@ H_BUFL:         equ     $FF8E
 
 ; BASIC interpreter hook
 H_FRQI:         equ     $FF93
+
+; MSX-MIDI i8254 timer interrupt hook, invoked from keyint on turboR
+; when port E9 bit 7 (i8251 DSR wired to timer IRQ) is set.  Shares
+; the slot with H_FRQI.
+H_MDTM:         equ     $FF93
 
 ; BASIC interpreter hook
 H_SCNE:         equ     $FF98

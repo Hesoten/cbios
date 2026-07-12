@@ -2711,6 +2711,13 @@ keyint:
                 push    iy
                 push    ix
 
+        IF MODEL_MSX = MODEL_MSXTR
+                ; MSX-MIDI shares the IM 1 line with the VDP on turboR.
+                ; Delegate the status check to midi_dispatch (util.asm),
+                ; which forks to H_MDIN / H_MDTM as needed.
+                call    midi_dispatch
+        ENDIF
+
                 call    H_KEYI
                 in      a,(VDP_STAT)
                 or      a

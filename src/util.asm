@@ -139,4 +139,20 @@ mouse_edge:
                 and     $0F
                 ret
 
+; Called from keyint on turboR builds.  Reads the MSX-MIDI USART status
+; (i8251) and dispatches: RxRdy (bit 1) -> H_MDIN ($FF75), DSR wired to
+; the i8254 timer IRQ line (bit 7) -> H_MDTM ($FF93).  Placed in the
+; $0200 pool because the $0D89-$1BBF pool that hosts keyint is full.
+        IF MODEL_MSX = MODEL_MSXTR
+midi_dispatch:
+                in      a,(MIDI_STAT)
+                push    af
+                and     $02
+                call    nz,H_MDIN
+                pop     af
+                and     $80
+                ret     z
+                jp      H_MDTM
+        ENDIF
+
 ; vim:ts=8:expandtab:filetype=z8a:syntax=z8a:
