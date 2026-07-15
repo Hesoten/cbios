@@ -3183,6 +3183,11 @@ chkram_tr:
                 cp      $A5
                 jp      z,chgcpu_resume
 chkram_tr_cold:
+                ; A5 bit 1 unmutes the PCM output gate (the real BIOS
+                ; does this at boot); bit 0 selects BUFF=1 latched mode
+                ; so streaming feeders do not incur BUFF=0 jitter.
+                ld      a,$03
+                out     ($A5),a
                 jp      chkram
 
 ;------------------------------------
