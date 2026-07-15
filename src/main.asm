@@ -635,6 +635,46 @@ romid:
                 include "video.asm"
                 include "debug.asm"
 
+        IF MODEL_MSX != MODEL_MSX1
+; $00DB GTPAD, mouse part (12-19). Placed here because the section
+; holding the other joystick BIOS calls is full; see gtpad_stub there.
+gtpad:
+                cp      12
+                jp      c,gtpad_stub
+                cp      20
+                jp      nc,gtpad_stub
+                push    bc
+                ld      bc,$1000        ; pin 8 mask / R#14 select: port 1
+                cp      16
+                jr      c,gtpad_sel
+                ld      bc,$2040        ; port 2
+gtpad_sel:
+                and     $03             ; 0 = read, 1 = X, 2 = Y, 3 = none
+                jr      z,gtpad_latch
+                pop     bc
+                cp      1
+                jr      z,gtpad_x
+                cp      2
+                jr      z,gtpad_y
+                xor     a               ; function 15/19: always 0
+                ret
+gtpad_x:
+                ld      a,(PADX)
+                ret
+gtpad_y:
+                ld      a,(PADY)
+                ret
+gtpad_latch:
+                call    mouse_read
+                ld      a,d
+                ld      (PADX),a
+                ld      a,e
+                ld      (PADY),a
+                pop     bc
+                ld      a,$FF
+                ret
+        ENDIF
+
 ; The game "Hacker" jumps directly to this location($0D02).
 ; Star force calls $0D0E.
 
@@ -2452,11 +2492,14 @@ trig_off:
 ;--------------------------------
 ; $00DB GTPAD
 ; Function : Returns current touch pad status
-; Input    : A  - Touchpad number to test
+; Input    : A  - Touchpad number to test (12-19 = mouse, implemented)
 ; Output   : A  - Value
 ; Registers: All
-; NOTE     : This implementation is still a stub!
-gtpad:
+; NOTE     : Touch pad and light pen functions are still a stub!
+        IF MODEL_MSX = MODEL_MSX1
+gtpad:          ; an MSX1 BIOS returns 0 for 12-19; games use that quirk
+        ENDIF   ; to detect that no mouse driver is present
+gtpad_stub:
                 push    hl
                 push    af
                 ld      hl,gtpad_text

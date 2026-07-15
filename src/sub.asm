@@ -1370,8 +1370,43 @@ bltdm_text:     db      "BLTDM",0
 ;
 ; Output:    A  - Read value
 ; Registers: All
-; NOTE: this implementation is still a stub!
+; NOTE: light pen functions (8-11) are still a stub!
 newpad:
+                cp      12
+                jr      c,newpad_stub
+                cp      20
+                jr      nc,newpad_stub
+                push    bc
+                ld      bc,$1000        ; pin 8 mask / R#14 select: port 1
+                cp      16
+                jr      c,newpad_sel
+                ld      bc,$2040        ; port 2
+newpad_sel:
+                and     $03             ; 0 = read, 1 = X, 2 = Y, 3 = none
+                jr      z,newpad_latch
+                pop     bc
+                cp      1
+                jr      z,newpad_x
+                cp      2
+                jr      z,newpad_y
+                xor     a               ; function 15/19: always 0
+                ret
+newpad_x:
+                ld      a,(PADX)
+                ret
+newpad_y:
+                ld      a,(PADY)
+                ret
+newpad_latch:
+                call    mouse_read
+                ld      a,d
+                ld      (PADX),a
+                ld      a,e
+                ld      (PADY),a
+                pop     bc
+                ld      a,$FF
+                ret
+newpad_stub:
                 push    hl
                 push    af
                 ld      hl,newpad_text
