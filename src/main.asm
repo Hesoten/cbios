@@ -796,10 +796,15 @@ chkram_pslot_end:
                 ld      de,str_memory_err
                 jp      print_error
 chkram_select:
+        IF MODEL_MSX = MODEL_MSXTR
+                jp      chkram_select_tr ; force the internal mapper slot
+chkram_select_end:
+        ELSE
                 ld      a,b
                 out     (PSL_STAT),a
                 ld      a,c
                 ld      (SSL_REGS),a
+        ENDIF
                 ; HL contains the start of the memory area (for BOTTOM variable).
                 exx
 
@@ -3239,6 +3244,18 @@ chkram_tr_cold:
                 ld      a,$03
                 out     ($A5),a
                 jp      chkram
+
+; The turbo R internal mapper is always slot 3-0 and the S1990 DRAM
+; shadow lives there: select it as the system RAM even when a cartridge
+; mapper offers an equal or longer area, like the real firmware does.
+chkram_select_tr:
+                ld      a,b
+                or      $F0             ; pages 3 and 2: primary slot 3
+                out     (PSL_STAT),a
+                ld      a,c
+                and     $0F             ; pages 3 and 2: secondary slot 0
+                ld      (SSL_REGS),a
+                jp      chkram_select_end
 
 ;------------------------------------
 ; $0180 CHGCPU
