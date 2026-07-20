@@ -138,6 +138,14 @@ calslt:
                 and     a               ; expanded slot?
                 call    m,select_subslot
                 push    de              ; D = slot ID, E = saved SSL
+                ; MSX-DOS kernels patch the slot state saved by CALSLT at
+                ; fixed stack depths: for the called cartridge SP+9 is the
+                ; saved primary slot and SP+10 the saved secondary slot.
+                ; Match that layout: E above lands at SP+10 (used by
+                ; restore_subslot) and the PSL copy below puts A at SP+9.
+                in      a,(PSL_STAT)
+                push    af              ; A = saved PSL, lands at SP+9
+                push    de              ; padding, moves caller-ret to SP+12
 
 ; Calculate primary slot select value:
                 ld      a,d             ; A = slot ID: E000SSPP
@@ -176,6 +184,8 @@ calslt_restore:
 
 ; Restore secondary slot:
                 di
+                pop     de              ; discard padding word
+                pop     af              ; discard PSL copy (may be patched)
                 pop     de              ; D = slot ID, E = saved SSL
                 bit     7,d             ; expanded slot?
                 call    nz,restore_subslot
