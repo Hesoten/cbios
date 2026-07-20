@@ -3340,6 +3340,15 @@ getcpu:
 ; expects a BIOS copy to already be there, so put one in place.
 ; Uses the page 2 window and restores the boot mapper state afterwards.
 tr_dram_prep:
+                ; The S1990 DRAM shadow lives in the internal memory mapper
+                ; (slot 3.0 on turbo R hardware), but the boot RAM search may
+                ; have picked a cartridge mapper instead, so map the internal
+                ; mapper into the page 2 window for the copy.
+                in      a,(PSL_STAT)
+                push    af
+                ld      a,$83
+                ld      hl,$8000
+                call    enaslt
                 ; Find the number of 16K RAM segments in B by looking for
                 ; the power of two whose segment aliases segment 0.
                 ld      hl,$8000
@@ -3391,6 +3400,8 @@ tr_dram_seg_found:
                 ldir
                 ld      a,1             ; restore the boot mapping
                 out     (MAP_REG3),a
+                pop     af              ; back to the boot RAM slot layout
+                out     (PSL_STAT),a
                 ret
         ENDIF
 
